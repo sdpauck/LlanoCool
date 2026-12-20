@@ -1,0 +1,96 @@
+<Window x:Class="LlanoCool.CalibrationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:LlanoCool.UI"
+        Title="LlanoCool — калибровка" Width="1060" Height="900" MinWidth="900" MinHeight="700"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Surface}" Foreground="{StaticResource Text1}"
+        FontFamily="Segoe UI" FontSize="13">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16">
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Настройки калибровки"/>
+                    <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Text="Запустите обычную нагрузку (ваш агент на GPU) и не трогайте ноутбук. Программа по очереди держит подставку на каждом уровне обдува, ждёт, пока температура установится, и строит тепловую модель T = T_окр + P × R(обдув). Нагрузка может меняться — модель учитывает мощность."/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/><ColumnDefinition Width="260"/><ColumnDefinition Width="60"/>
+                            <ColumnDefinition Width="30"/>
+                            <ColumnDefinition Width="Auto"/><ColumnDefinition Width="200"/><ColumnDefinition Width="60"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+
+                        <TextBlock Style="{StaticResource Label}" Text="Уровни обдува, %" VerticalAlignment="Center"/>
+                        <TextBox x:Name="LevelsBox" Grid.Column="1" Grid.ColumnSpan="2" Text="0, 100, 20, 80, 40, 60" Margin="0,3"/>
+
+                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Время на уровень" VerticalAlignment="Center"/>
+                        <Slider x:Name="DwellSlider" Grid.Row="1" Grid.Column="1" Minimum="2" Maximum="8" Value="4" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="DwellValue" Grid.Row="1" Grid.Column="2" Style="{StaticResource Value}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+
+                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Догрузка CPU" VerticalAlignment="Center"/>
+                        <WrapPanel x:Name="StressPanel" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0"/>
+
+                        <TextBlock Grid.Row="3" Grid.ColumnSpan="3" x:Name="Duration" Style="{StaticResource Label}" Margin="0,4,0,0"/>
+
+                        <TextBlock Grid.Column="4" Style="{StaticResource Label}" Text="Цель CPU" VerticalAlignment="Center"/>
+                        <Slider x:Name="CpuTarget" Grid.Column="5" Minimum="60" Maximum="98" Value="95" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="CpuTargetValue" Grid.Column="6" Style="{StaticResource Value}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+
+                        <TextBlock Grid.Row="1" Grid.Column="4" Style="{StaticResource Label}" Text="Цель GPU" VerticalAlignment="Center"/>
+                        <Slider x:Name="GpuTarget" Grid.Row="1" Grid.Column="5" Minimum="55" Maximum="87" Value="75" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="GpuTargetValue" Grid.Row="1" Grid.Column="6" Style="{StaticResource Value}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+
+                        <TextBlock Grid.Row="2" Grid.Column="4" Style="{StaticResource Label}" Text="Мин. скорость" VerticalAlignment="Center"/>
+                        <Slider x:Name="FloorSlider" Grid.Row="2" Grid.Column="5" Minimum="0" Maximum="40" Value="0" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="FloorValue" Grid.Row="2" Grid.Column="6" Style="{StaticResource Value}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+
+                        <TextBlock Grid.Row="3" Grid.Column="4" Grid.ColumnSpan="3" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Цель — температура, до которой подставка нужна лишь минимально. Цели можно менять и после замеров: кривые пересчитаются."/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button x:Name="BtnStart" Content="Начать калибровку" Margin="0" Padding="16,6"/>
+                        <Button x:Name="BtnStop" Content="Остановить" IsEnabled="False" Padding="16,6"/>
+                        <Button x:Name="BtnLoad" Content="Загрузить CSV…" Padding="16,6"/>
+                        <Button x:Name="BtnFolder" Content="Папка с данными" Padding="16,6"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Ход замеров"/>
+                    <TextBlock x:Name="StatusText" Style="{StaticResource Value}" Text="Не запущено"/>
+                    <ProgressBar x:Name="Progress" Height="6" Margin="0,8,0,10" Maximum="1" Background="#2A2A2A" Foreground="{StaticResource FanBrush}" BorderThickness="0"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Температура"/>
+                    <ui:HistoryChart x:Name="TempChart" Height="120"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Мощность" Margin="0,8,0,0"/>
+                    <ui:HistoryChart x:Name="PowerChart" Height="90"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Обдув" Margin="0,8,0,0"/>
+                    <ui:HistoryChart x:Name="FanChart" Height="60"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Результат: температура в зависимости от обдува (модель, при типичной нагрузке)"/>
+                    <ui:EffectChart x:Name="EffectView" Height="230"/>
+                    <TextBlock Style="{StaticResource Label}" Margin="0,4,0,8" Text="Кружок — рекомендуемая скорость («колено»): дальше обдув почти не снижает температуру."/>
+                    <StackPanel Orientation="Horizontal">
+                        <Rectangle Width="10" Height="10" Fill="{StaticResource CpuBrush}" RadiusX="2" RadiusY="2" Margin="0,4,8,0" VerticalAlignment="Top"/>
+                        <TextBlock x:Name="CpuSummary" Style="{StaticResource Value}" TextWrapping="Wrap" MaxWidth="960"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Rectangle Width="10" Height="10" Fill="{StaticResource GpuBrush}" RadiusX="2" RadiusY="2" Margin="0,4,8,0" VerticalAlignment="Top"/>
+                        <TextBlock x:Name="GpuSummary" Style="{StaticResource Value}" TextWrapping="Wrap" MaxWidth="960"/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Замеры по уровням (медианы установившейся части)" Margin="0,14,0,4"/>
+                    <TextBlock x:Name="TableText" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource Text1}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button x:Name="BtnSave" Content="Сохранить как профиль «Auto» и включить" Margin="0" Padding="16,6" IsEnabled="False"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

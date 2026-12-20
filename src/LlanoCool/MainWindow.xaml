@@ -1,0 +1,200 @@
+<Window x:Class="LlanoCool.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:LlanoCool.UI"
+        Title="LlanoCool" Width="1220" Height="880" MinWidth="980" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Surface}" Foreground="{StaticResource Text1}"
+        FontFamily="Segoe UI" FontSize="13">
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="290"/>
+            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== left: live status ===== -->
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Подставка llano V12 Ultra"/>
+                        <TextBlock x:Name="DeviceStatus" Style="{StaticResource Label}" Text="Поиск устройства…" TextWrapping="Wrap"/>
+                        <Button x:Name="BtnClaim" Content="Вернуть управление программе" HorizontalAlignment="Left" Margin="0,6,0,0" Visibility="Collapsed"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <Rectangle Width="10" Height="10" Fill="{StaticResource FanBrush}" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="FanText" Style="{StaticResource Big}" Text="—"/>
+                        </StackPanel>
+                        <TextBlock x:Name="FanSub" Style="{StaticResource Label}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Rectangle Width="10" Height="10" Fill="{StaticResource CpuBrush}" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="CPU"/>
+                        </StackPanel>
+                        <TextBlock x:Name="CpuTemp" Style="{StaticResource Big}" Text="—"/>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Вентилятор"/>
+                            <TextBlock x:Name="CpuFan" Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Загрузка"/>
+                            <TextBlock x:Name="CpuLoad" Grid.Column="1" Style="{StaticResource Value}"/>
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Мощность"/>
+                            <TextBlock x:Name="CpuPower" Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}"/>
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Частота"/>
+                            <TextBlock x:Name="CpuClock" Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}"/>
+                        </Grid>
+                        <TextBlock x:Name="CpuThrottle" Foreground="{StaticResource CriticalBrush}" FontWeight="SemiBold" Margin="0,4,0,0"
+                                   Visibility="Collapsed" Text="⚠ Троттлинг CPU (ограничение платформой)"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Rectangle Width="10" Height="10" Fill="{StaticResource GpuBrush}" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                            <TextBlock x:Name="GpuTitle" Style="{StaticResource CardTitle}" Text="GPU"/>
+                        </StackPanel>
+                        <TextBlock x:Name="GpuTemp" Style="{StaticResource Big}" Text="—"/>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Вентилятор"/>
+                            <TextBlock x:Name="GpuFan" Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Загрузка"/>
+                            <TextBlock x:Name="GpuLoad" Grid.Column="1" Style="{StaticResource Value}"/>
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Мощность"/>
+                            <TextBlock x:Name="GpuPower" Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}"/>
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="VRAM"/>
+                            <TextBlock x:Name="GpuVram" Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}"/>
+                            <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Частота"/>
+                            <TextBlock x:Name="GpuClock" Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}"/>
+                        </Grid>
+                        <TextBlock x:Name="GpuThrottle" Foreground="{StaticResource CriticalBrush}" FontWeight="SemiBold" Margin="0,4,0,0"
+                                   Visibility="Collapsed" Text="⚠ Тепловой троттлинг GPU"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Память"/>
+                        <TextBlock x:Name="RamText" Style="{StaticResource Value}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ===== right: control ===== -->
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*" MinHeight="240"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border Style="{StaticResource Card}" Padding="14,12,14,4">
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="BtnCalibrate" DockPanel.Dock="Right" Content="Калибровка (автоподбор)…" VerticalAlignment="Top"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Режим"/>
+                    </DockPanel>
+                    <WrapPanel x:Name="ProfilePanel"/>
+                    <StackPanel x:Name="ManualPanel" Orientation="Horizontal" Margin="0,0,0,8" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource Label}" Text="Фиксированная скорость" VerticalAlignment="Center"/>
+                        <Slider x:Name="ManualSlider" Width="320" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ManualValue" Style="{StaticResource Value}" Width="44" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Row="1" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel LastChildFill="False">
+                        <TextBlock Style="{StaticResource Label}" Text="Профиль" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                        <TextBox x:Name="ProfileName" Width="170" Margin="0,0,14,8" VerticalAlignment="Center"/>
+                        <RadioButton x:Name="TabCpu" GroupName="curveTab" Style="{StaticResource Chip}" Padding="12,4" IsChecked="True">
+                            <StackPanel Orientation="Horizontal">
+                                <Rectangle Width="8" Height="8" Fill="{StaticResource CpuBrush}" RadiusX="2" RadiusY="2" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Кривая CPU"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="TabGpu" GroupName="curveTab" Style="{StaticResource Chip}" Padding="12,4">
+                            <StackPanel Orientation="Horizontal">
+                                <Rectangle Width="8" Height="8" Fill="{StaticResource GpuBrush}" RadiusX="2" RadiusY="2" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Кривая GPU"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <CheckBox x:Name="CurveEnabled" Content="учитывать" Margin="4,0,0,8" VerticalAlignment="Center"/>
+                        <Button x:Name="BtnDelete" DockPanel.Dock="Right" Content="Удалить" Margin="6,0,0,8"/>
+                        <Button x:Name="BtnReset" DockPanel.Dock="Right" Content="Сбросить" Margin="6,0,0,8"/>
+                        <Button x:Name="BtnCopy" DockPanel.Dock="Right" Content="Копия" Margin="6,0,0,8"/>
+                    </DockPanel>
+                    <ui:CurveEditor x:Name="Editor" Grid.Row="1" Margin="0,4,0,0"/>
+                    <TextBlock Grid.Row="2" Style="{StaticResource Label}" Margin="0,6,0,0" TextWrapping="Wrap"
+                               Text="Перетаскивайте точки · двойной клик — добавить точку · правый клик — удалить. Скорость подставки = максимум из кривых CPU и GPU (по сглаженной температуре)."/>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="2" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Температура, последние 5 минут"/>
+                    <ui:HistoryChart x:Name="TempChart" Height="120"/>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Скорость подставки" Margin="0,8,0,6"/>
+                    <ui:HistoryChart x:Name="FanChart" Height="70"/>
+                </StackPanel>
+            </Border>
+
+            <Grid Grid.Row="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition/>
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Card}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="56"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                        <TextBlock Grid.ColumnSpan="3" Style="{StaticResource CardTitle}" Text="Регулирование"/>
+                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Сглаживание t°" VerticalAlignment="Center"/>
+                        <Slider x:Name="SmoothSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SmoothValue" Grid.Row="1" Grid.Column="2" Style="{StaticResource Value}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Задержка снижения" VerticalAlignment="Center"/>
+                        <Slider x:Name="DelaySlider" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="DelayValue" Grid.Row="2" Grid.Column="2" Style="{StaticResource Value}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Скорость снижения" VerticalAlignment="Center"/>
+                        <Slider x:Name="RampSlider" Grid.Row="3" Grid.Column="1" Minimum="0.5" Maximum="20" TickFrequency="0.5" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="RampValue" Grid.Row="3" Grid.Column="2" Style="{StaticResource Value}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        <CheckBox x:Name="AutoStart" Grid.Row="4" Grid.ColumnSpan="3" Margin="0,8,0,0" Content="Запускать вместе с Windows (свёрнуто в трей)"/>
+                    </Grid>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Подсветка"/>
+                            <CheckBox x:Name="LightControl" Content="управлять" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                        </DockPanel>
+                        <StackPanel x:Name="LightPanel">
+                            <WrapPanel x:Name="LightModes" Margin="0,2,0,0"/>
+                            <StackPanel x:Name="LightColors" Orientation="Horizontal" Margin="0,0,0,6"/>
+                            <DockPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="Яркость" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="BrightValue" DockPanel.Dock="Right" Style="{StaticResource Value}" Width="36" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                <Slider x:Name="BrightSlider" Minimum="20" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
