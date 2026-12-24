@@ -17,8 +17,12 @@ public sealed class LevelResult
     public double ModelT { get; set; }
 }
 
+/// <summary>A calibration step left out of the fit because the workload collapsed during it.</summary>
+public sealed record ExcludedStep(int Step, int Fan, double TotalPower, double RefPower);
+
 public sealed class ComponentResult
 {
+    public List<ExcludedStep> Excluded { get; set; } = new();
     public string Name { get; init; } = "";
     public bool HasData { get; set; }
     public string Summary { get; set; } = "";
@@ -65,6 +69,27 @@ public static class CalibrationAnalysis
 {
     public const double Band = 10;
     private const double PowerTau = 30;   // s
+    /// <summary>A step whose median CPU+GPU power is below this share of the typical load is not representative.</summary>
+    public const double MinLoadShare = 0.6;
+
+    /// <summary>
+    /// Steps where the workload mostly stopped (e.g. the agent went idle). The additive model corrects for moderate power
+    /// changes, but an idle step is a different thermal regime (laptop fans spin down, heat pipes cool), so it would skew
+    /// the fan effect of its level. Typical load = median total power of all settled samples.
+    /// </summary>
+    public static List<ExcludedStep> FindLowLoadSteps(IReadOnlyList<CalSample> samples)
+    {
+        static double Total(CalSample s) => (s.CpuP ?? 0) + (s.GpuP ?? 0);
+        var settled = samples.Where(s => s.Settled && (s.CpuP.HasValue || s.GpuP.HasValue)).ToList();
+        if (settled.Count == 0) return new();
+        double refP = Median(settled.Select(Total));
+        if (!(refP > 5)) return new();
+        return settled.GroupBy(s => s.Step)
+            .Select(g => new ExcludedStep(g.Key, g.First().Fan, Median(g.Select(Total)), refP))
+            .Where(e => e.TotalPower < MinLoadShare * refP)
+            .OrderBy(e => e.Step)
+            .ToList();
+    }
 
     private static double?[] Ema(IReadOnlyList<CalSample> samples, Func<CalSample, double?> power)
     {
@@ -89,12 +114,14 @@ public static class CalibrationAnalysis
         double target, int floor, Func<CalSample, double?>? laptopFan = null)
     {
         var res = new ComponentResult { Name = name, Target = target };
+        res.Excluded = FindLowLoadSteps(samples);
+        var excluded = res.Excluded.Select(e => e.Step).ToHashSet();
         var pc = Ema(samples, s => s.CpuP);
         var pg = Ema(samples, s => s.GpuP);
         var po = Ema(samples, ownPower);
 
         var rows = samples.Select((s, i) => (s, t: temp(s), pc: pc[i], pg: pg[i], po: po[i]))
-            .Where(r => r.s.Settled && r.t.HasValue)
+            .Where(r => r.s.Settled && r.t.HasValue && !excluded.Contains(r.s.Step))
             .Select(r => (fan: r.s.Fan, t: r.t!.Value, pc: r.pc ?? 0, pg: r.pg ?? 0, po: r.po ?? 0,
                           thr: throttle(r.s), rpm: laptopFan?.Invoke(r.s)))
             .ToList();

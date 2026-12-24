@@ -32,6 +32,13 @@ public sealed class HistoryChart : FrameworkElement
 
     public void AddSeries(string name, Brush brush) => _series.Add(new Series { Name = name, Brush = brush });
 
+    public void Clear()
+    {
+        _times.Clear();
+        foreach (var s in _series) s.Values.Clear();
+        InvalidateVisual();
+    }
+
     public void Push(DateTime time, params double?[] values)
     {
         _times.Add(time);

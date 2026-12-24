@@ -69,6 +69,7 @@ public partial class CalibrationWindow : Window
             if (dlg.ShowDialog(this) != true) return;
             _data = CalSample.LoadCsv(dlg.FileName);
             StatusText.Text = $"Загружено {_data.Count} замеров из {System.IO.Path.GetFileName(dlg.FileName)}";
+            ShowRecorded(_data);
             Reanalyze();
         };
         BtnSave.Click += (_, _) => SaveProfile();
@@ -98,6 +99,7 @@ public partial class CalibrationWindow : Window
         var cfg = new CalibrationConfig(levels, dwell, dwell / 2, _stress);
 
         TempChart.Capacity = PowerChart.Capacity = FanChart.Capacity = levels.Length * dwell + 30;
+        TempChart.Clear(); PowerChart.Clear(); FanChart.Clear();
         _runner = new CalibrationRunner(_app.Controller);
         _runner.Progress += p => Dispatcher.BeginInvoke(() => OnProgress(p));
         _cts = new CancellationTokenSource();
@@ -129,6 +131,19 @@ public partial class CalibrationWindow : Window
         FanChart.Push(s.Time, p.Fan);
     }
 
+    private void ShowRecorded(System.Collections.Generic.IReadOnlyList<CalSample> data)
+    {
+        TempChart.Capacity = PowerChart.Capacity = FanChart.Capacity = Math.Max(2, data.Count);
+        TempChart.Clear(); PowerChart.Clear(); FanChart.Clear();
+        foreach (var s in data)
+        {
+            TempChart.Push(s.Time, s.CpuT, s.GpuT);
+            PowerChart.Push(s.Time, s.CpuP, s.GpuP);
+            FanChart.Push(s.Time, s.Fan);
+        }
+        Progress.Value = data.Count > 0 ? 1 : 0;
+    }
+
     private void Reanalyze()
     {
         if (_data.Count == 0 || CpuSummary == null) return;
@@ -150,8 +165,25 @@ public partial class CalibrationWindow : Window
             sb.AppendLine($"{f,4}% {(c?.N ?? g?.N ?? 0),4} {Cell(c?.TMedian, "0.0", 8)} {Cell(c?.PMedian, "0.0", 7)} {Cell(c?.ThrottlePct, "0'%'", 7)} {Cell(c?.LaptopFanRpm, "0", 9)} │ " +
                           $"{Cell(g?.TMedian, "0.0", 7)} {Cell(g?.PMedian, "0.0", 7)} {Cell(g?.ThrottlePct, "0'%'", 7)} {Cell(g?.LaptopFanRpm, "0", 9)}");
         }
-        sb.Append($"Типичная нагрузка: {_cpu.RefLabel}. Ошибка модели: CPU ±{_cpu.Rmse:0.0}°C, GPU ±{_gpu.Rmse:0.0}°C. Эффект обдува: " +
-                  string.Join(", ", _gpu.Offset.Keys.Select(f => $"{f}%: CPU {_cpu.OffsetAt(f):+0.0;-0.0;0}°C / GPU {_gpu.OffsetAt(f):+0.0;-0.0;0}°C")));
+        var excluded = _cpu.Excluded;
+        foreach (var e in excluded)
+            sb.AppendLine($"{e.Fan,4}%    — исключён (шаг {e.Step + 1}): нагрузка CPU+GPU {e.TotalPower:0} W при типичных {e.RefPower:0} W");
+        ModelText.Text = $"Типичная нагрузка: {_cpu.RefLabel}. Ошибка модели: CPU ±{_cpu.Rmse:0.0}°C, GPU ±{_gpu.Rmse:0.0}°C. Эффект обдува: " +
+                         string.Join(", ", _gpu.Offset.Keys.Select(f => $"{f}%: CPU {_cpu.OffsetAt(f):+0.0;-0.0;0}°C / GPU {_gpu.OffsetAt(f):+0.0;-0.0;0}°C")) + ".";
+
+        bool anyExcluded = excluded.Count > 0;
+        ExcludedIcon.Visibility = ExcludedText.Visibility = anyExcluded ? Visibility.Visible : Visibility.Collapsed;
+        if (anyExcluded)
+        {
+            var levelsLeft = _cpu.Levels.Select(l => l.Fan).Union(_gpu.Levels.Select(l => l.Fan)).ToHashSet();
+            var lost = excluded.Select(e => e.Fan).Where(f => !levelsLeft.Contains(f)).Distinct().OrderBy(f => f).ToList();
+            ExcludedText.Text =
+                $"Исключено шагов: {excluded.Count} ({string.Join(", ", excluded.Select(e => $"{e.Fan}%"))}) — на них нагрузка упала ниже " +
+                $"{CalibrationAnalysis.MinLoadShare:0%} от типичной ({excluded[0].RefPower:0} W), и температура там не показательна. " +
+                (lost.Count > 0
+                    ? $"Уровни {string.Join(", ", lost.Select(f => $"{f}%"))} остались без данных — модель интерполирует их по соседним. Чтобы измерить их, повторите калибровку, когда нагрузка будет стабильной (можно короче: например, уровни 0, {string.Join(", ", lost)}, 100)."
+                    : "У этих уровней остались другие замеры, модель строится по ним.");
+        }
         TableText.Text = sb.ToString();
         BtnSave.IsEnabled = _cpu.HasData || _gpu.HasData;
     }

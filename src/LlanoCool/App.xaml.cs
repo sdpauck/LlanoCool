@@ -77,6 +77,7 @@ public partial class App : System.Windows.Application
         {
             var r = CalibrationAnalysis.Analyze(name, data, t, p, thr, target, 0, rpm);
             sb.AppendLine($"== {name}: a={r.Intercept:0.00} kCpu={r.KCpu:0.000} kGpu={r.KGpu:0.000} ref={r.RefLabel} rmse={r.Rmse:0.00} benefit={r.Benefit:0.00} knee={r.Knee}");
+            foreach (var e in r.Excluded) sb.AppendLine($"   EXCLUDED step {e.Step} fan {e.Fan}%: load {e.TotalPower:0} W < {CalibrationAnalysis.MinLoadShare:0%} of {e.RefPower:0} W");
             foreach (var kv in r.Offset) sb.AppendLine($"   offset({kv.Key}%)={kv.Value:0.00}");
             foreach (var l in r.Levels) sb.AppendLine($"   fan {l.Fan,3}% n={l.N} Tmed={l.TMedian:0.0} Pmed={l.PMedian:0.0} thr={l.ThrottlePct:0}% model={l.ModelT:0.0} laptopFan={l.LaptopFanRpm:0}");
             sb.AppendLine("   curve: " + string.Join(" ", r.Curve.Select(c => $"({c.T:0},{c.S:0})")));
