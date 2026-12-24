@@ -9,7 +9,7 @@ public sealed class ControllerStatus
 {
     public required SensorSnapshot Sensors { get; init; }
     public bool Connected { get; init; }
-    public LlanoState? Device { get; init; }
+    public CoolerStatus? Device { get; init; }
     public double? CpuTempSmoothed { get; init; }
     public double? GpuTempSmoothed { get; init; }
     public double CpuDemand { get; init; }
@@ -26,7 +26,7 @@ public sealed class ControllerStatus
 /// </summary>
 public sealed class FanController : IDisposable
 {
-    private readonly LlanoDevice _device;
+    private readonly CoolerHub _cooler;
     private readonly SensorHub _sensors;
     private readonly AppSettings _settings;
     private readonly Thread _thread;
@@ -35,9 +35,6 @@ public sealed class FanController : IDisposable
     private double? _cpuEma, _gpuEma;
     private double _current = -1;
     private DateTime? _lowerSince;
-    private int _lastSent = -1;
-    private DateTime _lastSentAt = DateTime.MinValue;
-    private volatile bool _lightingDirty = true;
     private volatile int _overrideSpeed = -1;
     private volatile bool _claimPending = true;
 
@@ -46,18 +43,15 @@ public sealed class FanController : IDisposable
 
     public event Action<ControllerStatus>? Updated;
 
-    public FanController(LlanoDevice device, SensorHub sensors, AppSettings settings)
+    public FanController(CoolerHub cooler, SensorHub sensors, AppSettings settings)
     {
-        _device = device;
+        _cooler = cooler;
         _sensors = sensors;
         _settings = settings;
         _thread = new Thread(Loop) { IsBackground = true, Name = "FanController" };
     }
 
     public void Start() => _thread.Start();
-
-    /// <summary>Call after lighting settings changed.</summary>
-    public void LightingChanged() => _lightingDirty = true;
 
     /// <summary>Forces a fixed speed regardless of mode (used by auto-tuning); -1 to release.</summary>
     public void SetOverride(int speed) => _overrideSpeed = speed;
@@ -107,41 +101,16 @@ public sealed class FanController : IDisposable
         }
 
         int speed = (int)Math.Round(_current);
-        var state = _device.Read();
-        if (state is { } st)
-        {
-            // In hardware mode the cooler ignores plain speed commands. Take control back automatically only on
-            // start / reconnect / explicit request; if the user switched it with the cooler's own button later, respect that.
-            bool claim = st.HardwareMode && _claimPending;
-            if (!st.HardwareMode) _claimPending = false;
-
-            var light = _settings.Lighting;
-            var desired = light == null
-                ? st with { FanSpeed = (byte)speed, Flags = 0 }
-                : st with { FanSpeed = (byte)speed, LightMode = light.Mode, Color = light.Color, Brightness = light.Brightness, Flags = 0 };
-            bool needs = claim || desired != st || speed != _lastSent || _lightingDirty
-                         || (DateTime.UtcNow - _lastSentAt).TotalSeconds >= 5;
-            if (st.HardwareMode && !claim) needs = false;
-            if (needs && _device.Write(desired, claim))
-            {
-                _lastSent = speed;
-                _lastSentAt = DateTime.UtcNow;
-                _lightingDirty = false;
-                if (claim) _claimPending = false;
-                state = desired;
-            }
-        }
-        else
-        {
-            _lastSent = -1;
-            _lightingDirty = true;
-            _claimPending = true;
-        }
+        // Take control back automatically only on start / reconnect / explicit request;
+        // if the user switched the cooler with its own button later, respect that.
+        var state = _cooler.Update(speed, _settings, _claimPending);
+        if (state == null) _claimPending = true;
+        else if (!state.OwnMode) _claimPending = false;
 
         Updated?.Invoke(new ControllerStatus
         {
             Sensors = snap,
-            Connected = state.HasValue,
+            Connected = state != null,
             Device = state,
             CpuTempSmoothed = _cpuEma,
             GpuTempSmoothed = _gpuEma,

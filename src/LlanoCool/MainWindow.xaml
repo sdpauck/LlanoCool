@@ -18,7 +18,7 @@
             <StackPanel>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="Подставка llano V12 Ultra"/>
+                        <TextBlock x:Name="DeviceTitle" Style="{StaticResource CardTitle}" Text="Подставка"/>
                         <TextBlock x:Name="DeviceStatus" Style="{StaticResource Label}" Text="Поиск устройства…" TextWrapping="Wrap"/>
                         <Button x:Name="BtnClaim" Content="Вернуть управление программе" HorizontalAlignment="Left" Margin="0,6,0,0" Visibility="Collapsed"/>
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
@@ -26,6 +26,7 @@
                             <TextBlock x:Name="FanText" Style="{StaticResource Big}" Text="—"/>
                         </StackPanel>
                         <TextBlock x:Name="FanSub" Style="{StaticResource Label}" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="DeviceNote" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
                     </StackPanel>
                 </Border>
 
@@ -76,6 +77,18 @@
                         </Grid>
                         <TextBlock x:Name="GpuThrottle" Foreground="{StaticResource CriticalBrush}" FontWeight="SemiBold" Margin="0,4,0,0"
                                    Visibility="Collapsed" Text="⚠ Тепловой троттлинг GPU"/>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="OptionsCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Функции подставки"/>
+                        <CheckBox x:Name="OptAutoStart" Content="Включаться при подаче питания" Margin="0,0,0,6"/>
+                        <CheckBox x:Name="OptGearLight" Content="Индикаторы передачи" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource Label}" Text="Когда компьютер выключен"/>
+                        <WrapPanel x:Name="OptSmartStop" Margin="0,2,0,0"/>
+                        <TextBlock Style="{StaticResource Label}" Text="Резкость разгона"/>
+                        <WrapPanel x:Name="OptAcceleration" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Border>
 

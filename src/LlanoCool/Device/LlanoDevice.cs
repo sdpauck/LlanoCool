@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading;
+using LlanoCool.Control;
 using Microsoft.Win32.SafeHandles;
 
 namespace LlanoCool.Device;
@@ -22,16 +23,48 @@ public readonly record struct LlanoState(byte FanSpeed, byte Byte2, byte LightMo
 /// cmd 0x00 = set, 0x01 = set + take host control, 0x80 = get request, response 0x80 | flags (0x08 = hardware mode),
 /// 0x81 = hello/ping (echoed back). Checksum = 0xFF - sum(bytes 0..6).
 /// </summary>
-public sealed class LlanoDevice : IDisposable
+public sealed class LlanoDevice : ICooler
 {
     private const string PathMatch = "vid_374a&pid_b101";
     private readonly object _lock = new();
     private SafeFileHandle? _handle;
     private DateTime _nextProbe = DateTime.MinValue;
 
-    public bool IsConnected
+    private int _lastSent = -1;
+    private DateTime _lastSentAt = DateTime.MinValue;
+
+    public string Name => "llano V12 Ultra";
+    public string[] LightModes { get; } = ["Цвет", "Дыхание", "Градиент", "Бегущий огонь"];
+    public (string Name, uint Rgb)[] LightColors { get; } =
+        [("Красный", 0xE53935), ("Синий", 0x1E5BFF), ("Зелёный", 0x2E9E3E), ("Фиолетовый", 0x8E24AA), ("Оранжевый", 0xFFA000)];
+
+    public LightingSettings? GetLighting(AppSettings settings) => settings.Lighting;
+    public void SetLighting(AppSettings settings, LightingSettings? lighting) => settings.Lighting = lighting;
+
+    public CoolerStatus? Update(int speed, LightingSettings? light, bool claimPending)
     {
-        get { lock (_lock) return _handle is { IsInvalid: false, IsClosed: false }; }
+        if (Read() is not { } st) { _lastSent = -1; return null; }
+
+        // In hardware mode the cooler ignores plain speed commands: only a claim (see FanController) takes it back.
+        bool claim = st.HardwareMode && claimPending;
+        var desired = light == null
+            ? st with { FanSpeed = (byte)speed, Flags = 0 }
+            : st with { FanSpeed = (byte)speed, LightMode = light.Mode, Color = light.Color, Brightness = light.Brightness, Flags = 0 };
+        bool needs = claim || desired != st || speed != _lastSent || (DateTime.UtcNow - _lastSentAt).TotalSeconds >= 5;
+        if (st.HardwareMode && !claim) needs = false;
+        if (needs && Write(desired, claim))
+        {
+            _lastSent = speed;
+            _lastSentAt = DateTime.UtcNow;
+            st = desired;
+        }
+        return new CoolerStatus
+        {
+            Cooler = this,
+            FanPercent = st.FanSpeed,
+            OwnMode = st.HardwareMode,
+            Lighting = new LightingSettings { Mode = st.LightMode, Color = st.Color, Brightness = st.Brightness },
+        };
     }
 
     private bool EnsureOpen()

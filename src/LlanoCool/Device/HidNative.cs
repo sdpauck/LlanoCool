@@ -73,6 +73,30 @@ internal static class HidNative
         return result;
     }
 
-    public static SafeFileHandle Open(string path)
-        => CreateFileW(path, 0xC0000000 /* GENERIC_READ|WRITE */, 3 /* share R|W */, IntPtr.Zero, 3 /* OPEN_EXISTING */, 0, IntPtr.Zero);
+    public static SafeFileHandle Open(string path, bool overlapped = false)
+        => CreateFileW(path, 0xC0000000 /* GENERIC_READ|WRITE */, 3 /* share R|W */, IntPtr.Zero, 3 /* OPEN_EXISTING */,
+            overlapped ? 0x40000000u /* FILE_FLAG_OVERLAPPED */ : 0, IntPtr.Zero);
+
+    [DllImport("hid.dll")]
+    private static extern bool HidD_GetPreparsedData(SafeFileHandle device, out IntPtr data);
+
+    [DllImport("hid.dll")]
+    private static extern bool HidD_FreePreparsedData(IntPtr data);
+
+    [DllImport("hid.dll")]
+    private static extern int HidP_GetCaps(IntPtr data, [Out] ushort[] caps);
+
+    /// <summary>Input/output report sizes in bytes, including the leading report id byte.</summary>
+    public static (int Input, int Output)? ReportSizes(SafeFileHandle device)
+    {
+        if (!HidD_GetPreparsedData(device, out IntPtr data)) return null;
+        try
+        {
+            // HIDP_CAPS is 32 USHORTs: Usage, UsagePage, InputReportByteLength, OutputReportByteLength, ...
+            var caps = new ushort[32];
+            const int HIDP_STATUS_SUCCESS = 0x00110000;
+            return HidP_GetCaps(data, caps) == HIDP_STATUS_SUCCESS ? (caps[2], caps[3]) : null;
+        }
+        finally { HidD_FreePreparsedData(data); }
+    }
 }

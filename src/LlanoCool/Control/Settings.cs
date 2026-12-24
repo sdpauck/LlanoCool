@@ -71,6 +71,8 @@ public sealed class AppSettings
 
     /// <summary>null = keep whatever lighting the cooler has.</summary>
     public LightingSettings? Lighting { get; set; }
+    /// <summary>Same for the Flydigi cooler: its modes and palette differ, so it is stored separately.</summary>
+    public LightingSettings? FlydigiLighting { get; set; }
 
     public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LlanoCool");
     private static string FilePath => Path.Combine(Dir, "settings.json");

@@ -20,7 +20,7 @@ public partial class App : System.Windows.Application
     private bool _trayConnected;
 
     public AppSettings Settings { get; private set; } = null!;
-    public LlanoDevice Device { get; private set; } = null!;
+    public CoolerHub Device { get; private set; } = null!;
     public SensorHub Sensors { get; private set; } = null!;
     public FanController Controller { get; private set; } = null!;
     private MainWindow? _window;
@@ -46,7 +46,7 @@ public partial class App : System.Windows.Application
         }
 
         Settings = AppSettings.Load();
-        Device = new LlanoDevice();
+        Device = new CoolerHub();
         Sensors = new SensorHub();
         Controller = new FanController(Device, Sensors, Settings);
 

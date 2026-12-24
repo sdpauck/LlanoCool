@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using LlanoCool.Control;
+using LlanoCool.Device;
 using LlanoCool.UI;
 using Microsoft.Win32;
 
@@ -23,9 +24,11 @@ public partial class MainWindow : Window
     private ControllerStatus? _last;
     private CalibrationWindow? _calibration;
 
-    private static readonly string[] LightModeNames = ["Цвет", "Дыхание", "Градиент", "Бегущий огонь"];
-    private static readonly (string name, uint rgb)[] LightColorList =
-        [("Красный", 0xE53935), ("Синий", 0x1E5BFF), ("Зелёный", 0x2E9E3E), ("Фиолетовый", 0x8E24AA), ("Оранжевый", 0xFFA000)];
+    /// <summary>The cooler the lighting card is built for (the last one seen).</summary>
+    private ICooler? _cooler;
+    private LightingSettings? Light => _cooler?.GetLighting(S);
+    private FlydigiOptions? _options;
+    private DateTime _optionsHold;
 
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -51,6 +54,7 @@ public partial class MainWindow : Window
         WireProfiles();
         WireTuning();
         WireLighting();
+        WireOptions();
         RefreshProfiles();
     }
 
@@ -236,52 +240,93 @@ public partial class MainWindow : Window
 
     private void WireLighting()
     {
-        for (int i = 0; i < LightModeNames.Length; i++)
-        {
-            byte mode = (byte)i;
-            var rb = new RadioButton { GroupName = "light", Style = (Style)FindResource("Chip"), Content = LightModeNames[i], Padding = new Thickness(10, 4, 10, 4) };
-            rb.Checked += (_, _) => { if (_loading || S.Lighting == null) return; S.Lighting.Mode = mode; LightingChanged(); };
-            LightModes.Children.Add(rb);
-        }
-        for (int i = 0; i < LightColorList.Length; i++)
-        {
-            byte color = (byte)i;
-            var (name, rgb) = LightColorList[i];
-            var rb = new RadioButton { GroupName = "lightColor", ToolTip = name, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 10, 0) };
-            var fill = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
-            rb.Template = SwatchTemplate(fill);
-            rb.Checked += (_, _) => { if (_loading || S.Lighting == null) return; S.Lighting.Color = color; LightingChanged(); };
-            LightColors.Children.Add(rb);
-        }
         BrightSlider.ValueChanged += (_, e) =>
         {
             BrightValue.Text = $"{(int)e.NewValue}";
-            if (_loading || S.Lighting == null) return;
-            S.Lighting.Brightness = (byte)e.NewValue;
-            LightingChanged();
+            if (_loading || Light is not { } l) return;
+            l.Brightness = (byte)e.NewValue;
+            SaveSoon();
         };
         LightControl.Click += (_, _) =>
         {
-            if (LightControl.IsChecked == true)
-            {
-                var d = _last?.Device;
-                S.Lighting = new LightingSettings
-                {
-                    Mode = d?.LightMode ?? 0,
-                    Color = d?.Color ?? 1,
-                    Brightness = Math.Max((byte)20, d?.Brightness ?? 20),
-                };
-                LightingChanged();
-            }
-            else
-            {
-                S.Lighting = null;
-                SaveSoon();
-            }
+            if (_cooler == null) { LoadLighting(); return; }
+            _cooler.SetLighting(S, LightControl.IsChecked == true ? ShownLighting() : null);
+            SaveSoon();
             LoadLighting();
         };
-        LightControl.IsChecked = S.Lighting != null;
         LoadLighting();
+    }
+
+    /// <summary>Own settings, else what the cooler reports, else (a cooler that cannot report it) a plain colour.</summary>
+    private LightingSettings ShownLighting()
+    {
+        var l = Light ?? _last?.Device?.Lighting ?? new LightingSettings { Mode = (byte)(_cooler is FlydigiDevice ? 1 : 0), Color = 1, Brightness = 128 };
+        return new LightingSettings { Mode = l.Mode, Color = l.Color, Brightness = Math.Max((byte)20, l.Brightness) };
+    }
+
+    /// <summary>Rebuilds the mode and colour buttons: every cooler has its own set.</summary>
+    private void BuildLighting(ICooler cooler)
+    {
+        LightModes.Children.Clear();
+        LightColors.Children.Clear();
+        for (int i = 0; i < cooler.LightModes.Length; i++)
+        {
+            byte mode = (byte)i;
+            var rb = new RadioButton { GroupName = "light", Style = (Style)FindResource("Chip"), Content = cooler.LightModes[i], Padding = new Thickness(10, 4, 10, 4) };
+            rb.Checked += (_, _) => { if (_loading || Light is not { } l) return; l.Mode = mode; SaveSoon(); };
+            LightModes.Children.Add(rb);
+        }
+        for (int i = 0; i < cooler.LightColors.Length; i++)
+        {
+            byte color = (byte)i;
+            var (name, rgb) = cooler.LightColors[i];
+            var rb = new RadioButton { GroupName = "lightColor", ToolTip = name, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 10, 0) };
+            var fill = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+            rb.Template = SwatchTemplate(fill);
+            rb.Checked += (_, _) => { if (_loading || Light is not { } l) return; l.Color = color; SaveSoon(); };
+            LightColors.Children.Add(rb);
+        }
+    }
+
+    // ---------------- options stored in the cooler (Flydigi) ----------------
+
+    private void WireOptions()
+    {
+        OptAutoStart.Click += (_, _) => Option(d => d.SetAutoStart(OptAutoStart.IsChecked == true));
+        OptGearLight.Click += (_, _) => Option(d => d.SetGearLight(OptGearLight.IsChecked == true));
+        void Chips(Panel panel, string group, string[] names, Action<FlydigiDevice, int> set)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                int value = i;
+                var rb = new RadioButton { GroupName = group, Style = (Style)FindResource("Chip"), Content = names[i], Padding = new Thickness(9, 3, 9, 3) };
+                rb.Checked += (_, _) => { if (!_loading) Option(d => set(d, value)); };
+                panel.Children.Add(rb);
+            }
+        }
+        Chips(OptSmartStop, "smartStop", ["работать", "стоп сразу", "через минуту"], (d, v) => d.SetSmartStop(v));
+        Chips(OptAcceleration, "acceleration", ["1", "2", "3", "4"], (d, v) => d.SetAcceleration(v));
+    }
+
+    private void Option(Action<FlydigiDevice> set)
+    {
+        // the cooler reports the new value a moment later; do not flip the control back meanwhile
+        _optionsHold = DateTime.UtcNow.AddSeconds(3);
+        _options = null;
+        set(_app.Device.Flydigi);
+    }
+
+    private void ShowOptions(FlydigiOptions? o)
+    {
+        OptionsCard.Visibility = o != null ? Visibility.Visible : Visibility.Collapsed;
+        if (o == null || o == _options || DateTime.UtcNow < _optionsHold) return;
+        _options = o;
+        _loading = true;
+        OptAutoStart.IsChecked = o.AutoStart;
+        OptGearLight.IsChecked = o.GearLight;
+        ((RadioButton)OptSmartStop.Children[o.SmartStop]).IsChecked = true;
+        ((RadioButton)OptAcceleration.Children[o.Acceleration]).IsChecked = true;
+        _loading = false;
     }
 
     private static ControlTemplate SwatchTemplate(Brush fill)
@@ -303,41 +348,38 @@ public partial class MainWindow : Window
     private void LoadLighting()
     {
         _loading = true;
-        var l = S.Lighting;
-        LightPanel.IsEnabled = l != null;
-        LightPanel.Opacity = l != null ? 1 : 0.45;
-        var d = _last?.Device;
-        int mode = l?.Mode ?? d?.LightMode ?? 0;
-        int color = l?.Color ?? d?.Color ?? 1;
-        int bright = l?.Brightness ?? d?.Brightness ?? 20;
-        for (int i = 0; i < LightModes.Children.Count; i++) ((RadioButton)LightModes.Children[i]).IsChecked = i == mode;
-        for (int i = 0; i < LightColors.Children.Count; i++) ((RadioButton)LightColors.Children[i]).IsChecked = i == color;
-        BrightSlider.Value = Math.Clamp(bright, 20, 255);
+        bool managed = Light != null;
+        LightControl.IsEnabled = _cooler != null;
+        LightControl.IsChecked = managed;
+        LightPanel.IsEnabled = managed;
+        LightPanel.Opacity = managed ? 1 : 0.45;
+        var l = ShownLighting();
+        for (int i = 0; i < LightModes.Children.Count; i++) ((RadioButton)LightModes.Children[i]).IsChecked = i == l.Mode;
+        for (int i = 0; i < LightColors.Children.Count; i++) ((RadioButton)LightColors.Children[i]).IsChecked = i == l.Color;
+        BrightSlider.Value = l.Brightness;
         BrightValue.Text = $"{(int)BrightSlider.Value}";
         _loading = false;
-    }
-
-    private void LightingChanged()
-    {
-        _app.Controller.LightingChanged();
-        SaveSoon();
     }
 
     // ---------------- live status ----------------
 
     public void OnStatus(ControllerStatus st)
     {
-        bool firstDevice = _last?.Device == null && st.Device != null;
+        var d = st.Device;
+        bool firstDevice = _last?.Device == null && d != null;
         _last = st;
         var s = st.Sensors;
 
-        bool hw = st.Device?.HardwareMode == true;
+        bool hw = d?.OwnMode == true;
         DeviceStatus.Text = !st.Connected ? "Не найдена — проверьте USB-кабель"
             : hw ? "⚠ Подставка в собственном режиме (кнопкой на подставке) — программа не управляет скоростью"
-            : "Подключена по USB";
+            : "Подключена";
         DeviceStatus.Foreground = hw ? Theme.Critical : Theme.TextSecondary;
         BtnClaim.Visibility = hw ? Visibility.Visible : Visibility.Collapsed;
-        FanText.Text = st.Connected ? $"{st.Device?.FanSpeed ?? st.Applied}%" : "—";
+        FanText.Text = d == null ? "—" : d.Rpm.HasValue ? $"{d.FanPercent}% · {d.Rpm} RPM" : $"{d.FanPercent}%";
+        DeviceNote.Text = d?.Note ?? "";
+        DeviceNote.Visibility = d?.Note != null ? Visibility.Visible : Visibility.Collapsed;
+        ShowOptions(d?.Options);
         string mode = st.Manual ? "ручной режим" : $"профиль «{st.ProfileName}»";
         FanSub.Text = st.Manual
             ? mode
@@ -367,7 +409,14 @@ public partial class MainWindow : Window
         FanChart.Push(s.Time, st.Connected ? st.Applied : null);
         Editor.SetMarker(EditingGpu ? st.GpuTempSmoothed : st.CpuTempSmoothed);
 
-        if (firstDevice && S.Lighting == null) LoadLighting();
+        if (d != null && d.Cooler != _cooler)
+        {
+            _cooler = d.Cooler;
+            DeviceTitle.Text = "Подставка " + _cooler.Name;
+            BuildLighting(_cooler);
+            LoadLighting();
+        }
+        else if (firstDevice && Light == null) LoadLighting();
     }
 
     // ---------------- window ----------------
