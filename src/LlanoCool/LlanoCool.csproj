@@ -10,7 +10,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <RootNamespace>LlanoCool</RootNamespace>
     <AssemblyName>LlanoCool</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
