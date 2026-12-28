@@ -13,7 +13,9 @@ namespace LlanoCool;
 
 public partial class App : System.Windows.Application
 {
+    private const string ShowEventName = @"Local\LlanoCool.Show";
     private Mutex? _mutex;
+    private EventWaitHandle? _showEvent;
     private Forms.NotifyIcon? _tray;
     private IntPtr _trayIconHandle;
     private int _trayShown = -2;
@@ -26,6 +28,7 @@ public partial class App : System.Windows.Application
     private MainWindow? _window;
 
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr handle);
+    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -40,10 +43,11 @@ public partial class App : System.Windows.Application
         _mutex = new Mutex(true, @"Local\LlanoCool.SingleInstance", out bool first);
         if (!first)
         {
-            System.Windows.MessageBox.Show("LlanoCool уже запущен (значок в трее).", "LlanoCool");
+            ShowRunningInstance();
             Shutdown();
             return;
         }
+        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
 
         Settings = AppSettings.Load();
         Device = new CoolerHub();
@@ -58,8 +62,22 @@ public partial class App : System.Windows.Application
             UpdateTray(s);
         });
         Controller.Start();
+        ThreadPool.RegisterWaitForSingleObject(_showEvent, (_, _) => Dispatcher.BeginInvoke(ShowMain), null, Timeout.Infinite, false);
 
         if (!e.Args.Contains("--minimized")) ShowMain();
+    }
+
+    private static void ShowRunningInstance()
+    {
+        if (EventWaitHandle.TryOpenExisting(ShowEventName, out var show))
+        {
+            // Windows lets only the program the user has just started bring a window to the front, so pass that right on
+            const int ASFW_ANY = -1;
+            AllowSetForegroundWindow(ASFW_ANY);
+            using (show) show.Set();
+        }
+        else // a version without this event is running
+            System.Windows.MessageBox.Show("Уже запущена другая версия LlanoCool. Закройте её через значок в трее и запустите программу снова.", "LlanoCool");
     }
 
     public void RefreshMain() => _window?.RefreshProfiles();
